@@ -824,6 +824,10 @@ def run_stage2_classifier(crop_bgr, min_cls_conf=0.50):
 def index():
     return render_template('index.html')
 
+@app.route('/kiosk')
+def kiosk():
+    return render_template('kiosk.html')
+
 @app.route('/stats')
 def stats():
     global detector, classifier, hailo_detector, hailo_classifier
