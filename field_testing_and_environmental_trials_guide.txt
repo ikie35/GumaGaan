@@ -3,7 +3,7 @@ FIELD TESTING AND ENVIRONMENTAL TRIALS PROTOCOL & OPERATIONAL GUIDE
 Project: Two-Stage Edge AI System for Rubber Leaf Disease Detection
 Platform: Raspberry Pi 5 (8GB) + Raspberry Pi AI HAT (Hailo-8L NPU, 13 TOPS)
 Optics: Dual-Camera Setup (Pi Camera Module 3 Wide IMX708 PDAF + Arducam 16MP IMX519)
-GNSS / Geolocation: u-blox NEO-M8N / NEO-6M Hardware GPS via UART (/dev/ttyAMA0)
+GNSS / Geolocation: u-blox NEO-M8N / NEO-6M Hardware GPS via Pi 5 UART4 (/dev/ttyAMA4)
 Interface: Local Web Dashboard (Flask/HTML5) + Field HDMI Touchscreen Kiosk Mode
 Models: Stage 1 YOLO Leaf Detector (conf=0.40) + Stage 2 YOLO11n-cls Robust Classifier
 Framework: CRISP-DM / ISO-IEC 25010 / PSSUQ
@@ -71,11 +71,12 @@ Target Disease Classes (3-Class Formulation):
     - Dual-camera ribbon cables routed to CAM0 and CAM1 ports with dtoverlays.
   • GNSS / GPS Geotagging Subsystem:
     - u-blox NEO-M8N / NEO-6M GNSS module with ceramic patch antenna.
-    - UART connection to 40-pin GPIO header:
-      * VCC -> Pin 2/4 (5V/3.3V)
-      * GND -> Pin 6 (Ground)
-      * TXD -> Pin 10 (GPIO 15 / RXD0)
-      * RXD -> Pin 8  (GPIO 14 / TXD0)
+    - UART4 connection to open Pi 5 header pins (clear of 3.5" display) + 52Pi PD power:
+      * VCC -> 52Pi PD 5V (verify onboard 3.3V regulator)
+      * GND -> 52Pi PD GND (or Pi Pin 30 / 34 / 39)
+      * TXD -> Pin 33 (GPIO 13 / RXD4)
+      * RXD -> Pin 32 (GPIO 12 / TXD4, optional)
+      * Enable in /boot/firmware/config.txt: dtoverlay=uart4-pi5
     - Antenna positioned with unobstructed upward sky view atop the field rig.
   • Field Display & Human-Machine Interface (HMI):
     - Option A: Field HDMI Touchscreen / portable monitor booted into automated 
@@ -102,7 +103,7 @@ Target Disease Classes (3-Class Formulation):
     - Confirm camera detection via `rpicam-hello --list-cameras`.
     - Verify dual stream using `libcamerify python app.py`.
   • GNSS Serial Receiver Verification:
-    - Verify UART stream via `cat /dev/ttyAMA0` (confirm live $GNRMC / $GNGGA sentences).
+    - Verify UART4 stream via `stty -F /dev/ttyAMA4 9600 raw -echo && timeout 5 cat /dev/ttyAMA4` (confirm live $GNRMC / $GNGGA sentences).
     - Test telemetry endpoint: `curl http://localhost:5000/api/gps`.
   • Storage & Logging Directories:
     - Ensure field logging directories exist on Pi 5:
@@ -382,7 +383,7 @@ Column Headers:
 
 [ ] 1. Raspberry Pi 5 8GB + Hailo-8L HAT fully assembled with active cooler secured.
 [ ] 2. Dual Cameras (Pi Camera 3 PDAF + Arducam 16MP) ribbon cables seated and verified via libcamerify.
-[ ] 3. Hardware GNSS (u-blox NEO-M8N) connected to UART pins (GPIO 14/15) with live fix tested (/api/gps).
+[ ] 3. Hardware GNSS (u-blox NEO-M8N) connected to UART4 pins (GPIO 12/13, Pins 32/33; VCC/GND on 52Pi PD) with live fix tested (/api/gps).
 [ ] 4. Field HDMI screen / Kiosk Mode or Wi-Fi hotspot access verified on tablet/smartphone.
 [ ] 5. 27W Power Bank fully charged (100%) + spare power bank ready.
 [ ] 6. Digital Lux Meter and Laser Distance Measurer packed with working batteries.

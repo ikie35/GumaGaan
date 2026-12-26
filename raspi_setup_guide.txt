@@ -466,28 +466,30 @@ The application features an integrated asynchronous GNSS receiver daemon that
 automatically parses NMEA sentences ($GNRMC, $GNGGA) to geotag leaf disease detections 
 with precision latitude, longitude, altitude, and satellite lock status.
 
-1. GPIO Pinout (UART Interface):
-   +---------------------+-------------------------------+
-   | GPS Module Pin      | Raspberry Pi 5 Header Pin     |
-   +---------------------+-------------------------------+
-   | VCC                 | Pin 2 or 4 (5.0V / 3.3V)      |
-   | GND                 | Pin 6 (Ground)                |
-   | TXD (Transmit)      | Pin 10 (GPIO 15 / RXD0)       |
-   | RXD (Receive)       | Pin 8  (GPIO 14 / TXD0)       |
-   +---------------------+-------------------------------+
+1. Power & GPIO Pinout (Raspberry Pi 5 UART4 — clear of Waveshare 3.5" display):
+   The Waveshare 3.5" display covers Pins 1–26, so GNSS data uses UART4 on the
+   open Pins 32 & 33 and power comes from the 52Pi PD board 5V/GND pins:
+   +---------------------+-----------------------------------------+
+   | GPS Module Pin      | Connection                              |
+   +---------------------+-----------------------------------------+
+   | VCC                 | 52Pi PD 5V (verify 3.3–5V breakout)     |
+   | GND                 | 52Pi PD GND (or Pi Pin 30 / 34 / 39)    |
+   | TXD (Transmit)      | Pi 5 Pin 33 (GPIO 13 / RXD4)            |
+   | RXD (Receive)       | Pi 5 Pin 32 (GPIO 12 / TXD4, optional)  |
+   +---------------------+-----------------------------------------+
 
-2. Enable UART Serial Port on Raspberry Pi 5:
-   - Run: `sudo raspi-config`
-   - Navigate to: Interface Options -> Serial Port
-   - "Would you like a login shell over serial?" -> Select NO
-   - "Would you like serial port hardware to be enabled?" -> Select YES
+2. Enable UART4 on Raspberry Pi 5:
+   - Edit `/boot/firmware/config.txt`:
+     sudo nano /boot/firmware/config.txt
+   - Add at the bottom:
+     dtoverlay=uart4-pi5
    - Reboot the Pi: `sudo reboot`
 
 3. Verify Serial Device & Raw NMEA Sentences:
    - Check available serial interfaces:
-     ls -l /dev/ttyAMA0 /dev/serial0 /dev/ttyUSB0
+     ls -l /dev/ttyAMA4 /dev/ttyAMA0 /dev/ttyUSB0 2>/dev/null
    - Test raw NMEA stream (Ctrl+C to stop):
-     cat /dev/ttyAMA0
+     stty -F /dev/ttyAMA4 9600 raw -echo && timeout 5 cat /dev/ttyAMA4
      (You should see live sentences starting with $GNRMC, $GNGGA, $GPGSV)
 
 4. Python Serial Dependency:
@@ -496,7 +498,7 @@ with precision latitude, longitude, altitude, and satellite lock status.
      pip install pyserial
 
 5. Live Telemetry Verification in App:
-   - The backend auto-detects `/dev/ttyAMA0`, `/dev/serial0`, `/dev/ttyUSB0`.
+   - The backend prioritizes `GPS_PORT` (default `/dev/ttyAMA4`), then falls back to `/dev/ttyAMA0`, `/dev/serial0`, `/dev/ttyUSB0`, `/dev/ttyACM0`.
    - Test telemetry endpoint via curl or browser:
      curl http://localhost:5000/api/gps
    - Output format:

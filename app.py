@@ -314,7 +314,7 @@ hailo_detector = None
 hailo_classifier = None
 
 # ─────────────────────────────────────────────────────────────
-#  Hardware GNSS / GPS Manager (u-blox NEO-M8N via /dev/ttyAMA0)
+#  Hardware GNSS / GPS Manager (u-blox NEO-M8N via Pi 5 UART4 /dev/ttyAMA4)
 # ─────────────────────────────────────────────────────────────
 latest_gps_data = {
     "status": "searching",   # "locked", "searching", "unavailable"
@@ -347,8 +347,11 @@ def parse_nmea_coord(raw_coord, direction):
 
 def gps_background_worker():
     global latest_gps_data
+    env_port = os.environ.get("GPS_PORT")
     candidate_ports = [
-        os.environ.get("GPS_PORT", "/dev/ttyAMA0"),
+        *([env_port] if env_port else []),
+        "/dev/ttyAMA4",  # Primary: Pi 5 UART4 (dtoverlay=uart4-pi5, Pins 32/33, GPIO 12/13)
+        "/dev/ttyAMA0",  # Fallback: UART0 (Pins 8/10, GPIO 14/15)
         "/dev/serial0",
         "/dev/ttyUSB0",
         "/dev/ttyACM0"

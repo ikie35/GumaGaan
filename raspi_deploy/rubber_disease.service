@@ -18,6 +18,7 @@ KillSignal=SIGINT
 TimeoutStopSec=10
 Environment="PYTHONUNBUFFERED=1"
 Environment="CAM_INDEX=0"
+Environment="GPS_PORT=/dev/ttyAMA4"
 Environment="YOLO_OFFLINE=True"
 
 [Install]
