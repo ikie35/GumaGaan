@@ -505,4 +505,39 @@ with precision latitude, longitude, altitude, and satellite lock status.
      {"status": "locked", "latitude": 7.123456, "longitude": 125.654321, "satellites": 9, "altitude_m": 142.5, "source": "Hardware NEO-M8N"}
 
 ================================================================================
+14. VERIFIED PI 5 FIELD CONFIGURATION & TROUBLESHOOTING LOG (DEC 26, 2026)
+================================================================================
+1. Active `/boot/firmware/config.txt` Overlays (backups saved on Pi):
+   - `dtparam=pciex1` & `dtparam=pciex1_gen=3`   (Hailo-8L AI HAT, /dev/hailo0)
+   - `dtoverlay=uart4-pi5`                        (NEO-M8N GNSS -> /dev/ttyAMA4,
+                                                   Pin 32=TXD4/GPIO12, Pin 33=RXD4/GPIO13)
+   - `dtoverlay=waveshare35a:rotate=90,speed=24000000,fps=30`
+     * Note: Default 16 MHz caps SPI LCD refresh to ~4–5 FPS (slideshow effect).
+     * 32 MHz caused panel flickering on this ILI9486 unit.
+     * 24 MHz is the tuned setting. Backups on Pi:
+       /boot/firmware/config.txt.bak-20261226
+       /boot/firmware/config.txt.bak-spi16
+
+2. Systemd Services (Single-Owner Rule for /dev/hailo0 & Port 5000):
+   - ONLY `rubber_disease.service` should be enabled/active on boot.
+   - Legacy `rubber-leaf.service` MUST stay disabled:
+     sudo systemctl disable --now rubber-leaf.service
+   - If two instances run, the second crashes with:
+     `HAILO_OUT_OF_PHYSICAL_DEVICES(74)` and `Address already in use (Port 5000)`.
+   - `rubber_disease.service` sets:
+     WorkingDirectory=/home/ikee/rubber_guard  (symlink -> /home/ikee/Two stage Rubber Disease)
+     Environment="CAM_INDEX=0"
+     Environment="GPS_PORT=/dev/ttyAMA4"
+     Environment="YOLO_OFFLINE=True"
+
+3. Hardware Verification Snapshot:
+   - Hailo-8L NPU: 0001:01:00.0, FW 4.23.0, both .hef models loaded (37.2 FPS, 55.4 C, 0x0 throttle)
+   - Camera 3 Wide: imx708_wide (4608x2592) detected at index 0 via Picamera2
+   - GNSS (NEO-M8N): Clean 9600-baud NMEA on /dev/ttyAMA4; 3 indoor satellites (2 GPS + 1 BeiDou,
+     SNR 29–34 dB) with UTC time/date synced; requires >= 4 satellites outdoors for lat/lon lock
+   - Browser Geolocation Note: `navigator.geolocation` is blocked by browsers on plain http://
+     IP URLs (e.g. http://192.168.137.183:5000). Use hardware NEO-M8N (offline) or https:// tunnel.
+   - Remote Access: Passwordless Ed25519 SSH key authorized for `ikee@192.168.137.183`.
+
+================================================================================
 

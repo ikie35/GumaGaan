@@ -350,3 +350,29 @@ $$\text{Confusion Matrix} = \begin{pmatrix} 180 & 1 & 0 \\ 4 & 115 & 9 \\ 2 & 16
 * **Hailo-8L Compilation:** Compiled ONNX weights into a **5.49 MB HEF model** ([yolo11n_robust_best.hef](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/Stage2_Classifier/yolo11n-clsHEF/yolo11n-cls_best_hailo_model/yolo11n_robust_best.hef)).
 * **Raspberry Pi 5 Sync:** Updated [sync_raspi_deploy.ps1](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/sync_raspi_deploy.ps1) and [app.py](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/app.py) to automatically stage and load `yolo11n_robust_best.hef` on the Hailo-8L NPU, delivering real-time edge processing.
 
+---
+
+## Iteration: Raspberry Pi 5 Hardware Integration, UART4 GNSS Migration & Service Hardening
+* **Date:** December 26, 2026
+* **Objective:** Resolve GPIO pin contention caused by the Waveshare 3.5" SPI display, eliminate duplicate systemd service crashes on the Hailo-8L NPU, tune SPI display refresh rate, and verify end-to-end edge hardware readiness.
+
+### Issues Identified & Resolutions
+1. **GNSS Pin Relocation (UART0 → Pi 5 UART4):**
+   * *Finding:* The Waveshare 3.5" display (`waveshare35a`, 26-pin header) physically covers Pins 1–26, blocking the original UART0 and power pins.
+   * *Resolution:* Moved NEO-M8N power to the **52Pi PD** board (`5V`/`GND`) and data lines to the uncovered Pi 5 **UART4** pins (**Pin 32 / `GPIO 12` = `TXD4`**, **Pin 33 / `GPIO 13` = `RXD4`**). Enabled `dtoverlay=uart4-pi5` in `/boot/firmware/config.txt` (creating `/dev/ttyAMA4`) and updated [app.py](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/app.py), [rubber_disease.service](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/rubber_disease.service), and [setup_autoboot.sh](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/setup_autoboot.sh) to prioritize `GPS_PORT=/dev/ttyAMA4`.
+2. **Duplicate Systemd Service Conflict (`HAILO_OUT_OF_PHYSICAL_DEVICES`):**
+   * *Finding:* A legacy `rubber-leaf.service` (from Sep 1) remained enabled on boot alongside `rubber_disease.service`, seizing `/dev/hailo0` and port `5000` and causing `rubber_disease.service` to crash-loop every 5 seconds.
+   * *Resolution:* Disabled and stopped `rubber-leaf.service`, updated `/etc/systemd/system/rubber_disease.service` with `GPS_PORT=/dev/ttyAMA4`, and patched [setup_autoboot.sh](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/setup_autoboot.sh) to automatically disable `rubber-leaf.service` if present.
+3. **Waveshare 3.5" SPI Display Refresh Tuning:**
+   * *Finding:* Default `waveshare35a` SPI clock was `16 MHz`, capping physical `480×320` 16-bit refresh at ~4–5 FPS despite the AI pipeline running at `37.2 FPS`.
+   * *Resolution:* Verified `speed` override support in `waveshare35a.dtbo`. Tested `32 MHz` (flickered on this ILI9486 panel) and stepped down to **`24 MHz`** (`dtoverlay=waveshare35a:rotate=90,speed=24000000,fps=30`). Original config backed up at `/boot/firmware/config.txt.bak-spi16` and `/boot/firmware/config.txt.bak-20261226`.
+4. **Browser Geolocation Security Restriction:**
+   * *Note:* `navigator.geolocation` fallback in [static/app.js](file:///d:/school/Masters/Research/Training/Two%20stage%20Rubber%20Disease/static/app.js) is blocked by browsers on insecure `http://` IP origins. Field geolocation relies on the hardware NEO-M8N over `/dev/ttyAMA4` (works 100% offline).
+
+### Live Verification Results
+* **Hailo-8L NPU:** Online (`0001:01:00.0`, FW `4.23.0`, `/dev/hailo0`), Stage 1 & Stage 2 `.hef` loaded — **`37.2 FPS`**, **`55.4°C`**, `throttled=0x0`.
+* **Camera 3 Wide (`imx708_wide`):** Detected at index `0` (`4608×2592`) via Picamera2.
+* **GNSS (NEO-M8N on `/dev/ttyAMA4`):** Clean 9600-baud NMEA stream (`+1,222 bytes/3s`, 0 new framing errors), UTC date/time synced, **3 satellites visible indoors** (2 GPS + 1 BeiDou, SNR `29–34 dB`). Outdoor open sky provides ≥ 4 satellites for lat/lon heatmap logging.
+* **Field Logs:** 7 records present in `logs/field_trials/field_trials_master_log.csv`.
+
+

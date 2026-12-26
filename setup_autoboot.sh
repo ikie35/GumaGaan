@@ -92,6 +92,13 @@ echo "  -> $SERVICE_NAME enabled to start automatically on EVERY boot! ✅"
 
 echo ""
 echo "[5/6] Starting / Restarting Service Now..."
+# Ensure legacy duplicate service does not compete for /dev/hailo0 or port 5000
+if systemctl list-unit-files rubber-leaf.service &>/dev/null; then
+    if systemctl is-enabled --quiet rubber-leaf.service 2>/dev/null || systemctl is-active --quiet rubber-leaf.service 2>/dev/null; then
+        echo "  -> Disabling legacy competing service: rubber-leaf.service"
+        sudo systemctl disable --now rubber-leaf.service || true
+    fi
+fi
 sudo systemctl restart "$SERVICE_NAME"
 echo "  -> Waiting for Flask initialization and hardware binding..."
 sleep 4
